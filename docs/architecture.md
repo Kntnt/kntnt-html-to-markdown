@@ -22,6 +22,7 @@ If a future upstream sync introduces a genuine HTML5-parser difference (PHP's `D
 | `internal/textutils/*` | `src/Internal/TextUtils/TextUtils.php` | Whitespace/newline/fence/quote helpers, grouped into one class. |
 | `internal/domutils/*` | `src/Internal/DomUtils/DomUtils.php` | The pre-render DOM rewrites, grouped into one class. |
 | `github.com/JohannesKaufmann/dom` (external dep, v0.2.0) | `src/Dom/Dom.php`, `src/Dom/Tags.php` | Node navigation/mutation helpers and the block/inline/heading classification. |
+| `net/url` (`Parse`, `ResolveReference`, `String`) | `src/Internal/NetUrl/Url.php`, `UrlEncoding.php` | The parts that `converter/url.go` relies on. See *URL resolution*. |
 | `html.Render` (from `x/net/html`) | `src/Dom/HtmlRenderer.php` | Raw-HTML serialization of a node, with comment escaping. See *Comment rendering*. |
 | `plugin/base/*` | `src/Plugin/Base/BasePlugin.php`, `Renderers.php` | Node removal, collapsing, escaping, trimming. |
 | `plugin/commonmark/*` | `src/Plugin/Commonmark/CommonmarkPlugin.php` | All `render_*` handlers and the pre-render clean-ups, in one cohesive class. |
@@ -41,7 +42,7 @@ The package has **zero runtime dependencies**. Every upstream dependency maps to
 | `golang.org/x/net/html` (parser) | `Dom\HTMLDocument` (HTML5, lexbor) |
 | `github.com/andybalholm/cascadia` (CSS selectors) | `Dom\*::querySelectorAll` |
 | `github.com/JohannesKaufmann/dom` | `Dom\Node` navigation (ported in `src/Dom`) |
-| `net/url` (URL resolution) | hand-ported RFC 3986 §5.2 resolution + query encoding |
+| `net/url` (URL resolution) | hand-ported in `src/Internal/NetUrl` |
 | `unicode/utf8`, `unicode` | `mbstring`, PCRE with the `u` flag |
 
 ## The DOM model: Go nodes vs. PHP nodes
@@ -74,10 +75,13 @@ When a node is emitted as raw HTML (kept comments via `Renderers::renderAsHtml`,
 
 ## URL resolution
 
-`UrlResolver` ports `converter/url.go`. Two Go-specific behaviours need care:
+`UrlResolver` ports `converter/url.go`, and `src/Internal/NetUrl` ports the parts of Go's `net/url` that it relies on. The port follows Go 1.27, the version upstream's v2.5.3 binaries are built with. It is written by hand because PHP's `Uri\Rfc3986\Uri` requires PHP 8.5 and is stricter than Go. Three Go-specific behaviours need care:
 
-- **Lenient decomposition.** Go's `net/url.Parse` is lenient — it accepts raw spaces and other characters in the query and opaque parts (so a `mailto:` with a `subject=Greetings to Johannes` parses, and the query is then re-encoded). The port therefore splits a URL into scheme / authority / path / query / fragment with the lenient RFC 3986 reference grammar (a regex), then — only when resolving a *relative* URL against the base domain (`Options::$domain`) — runs a hand-ported RFC 3986 §5.2 reference resolution (`resolveReference` / `mergePath` / `removeDotSegments`, mirroring Go's `url.URL::ResolveReference`). This keeps the converter free of any PHP-8.5-only `Uri\Rfc3986\Uri` extension, so it runs on PHP 8.4. It reproduces Go's results, including the cases where Go falls back to plain percent-encoding (a space in a host, brackets in a path): the regex parses them, and the final percent-encoding pass yields the same bytes.
-- **Hand-ported query encoding.** The query re-encoding (`ParseAndEncodeQuery`) preserves parameter order and re-encodes each component with Go's `url.QueryUnescape` / `url.QueryEscape` semantics — including the quirk that a token which fails to decode (e.g. a lone `%`) is left untouched, and that a space becomes `+` and is then rewritten to `%20`. These are ported by hand (`queryUnescape` / `queryEscape`) rather than using PHP's `urlencode`, whose character set and error handling differ from Go's.
+- **An invalid URL keeps its spelling.** `Url::parse` returns null where Go's `Parse` returns an error, for example on a malformed percent-escape, a control character, an invalid port, or a space in a host. Only the characters that would break the Markdown are then encoded. Everything Go accepts is accepted too, such as raw spaces in a path or a query.
+- **A valid component keeps its spelling; any other is decoded and escaped as a whole.** So `/a%2Fb` stays as it is, while `/a%2Fb/å` becomes `/a/b/%C3%A5`. Go stores the decoded form and picks the spelling in `String()`. `Url` makes the same choice on parsing and holds only the written form. `UrlEncoding` carries Go's sets of unescaped characters, which differ per component and in places from RFC 3986. An opaque part, such as the address in a `mailto:` link, is never escaped.
+- **The query is re-encoded per parameter.** `ParseAndEncodeQuery` preserves parameter order and re-encodes each component with Go's `url.QueryUnescape` / `url.QueryEscape` semantics — including the quirk that a token which fails to decode (e.g. a lone `%`) is left untouched, and that a space becomes `+` and is then rewritten to `%20`.
+
+When a base domain is given, `Url::resolveReference` is applied to every URL, as upstream does. An absolute URL then only loses its dot segments.
 
 ## Plugin / renderer model
 

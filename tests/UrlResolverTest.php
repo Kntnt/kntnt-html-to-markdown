@@ -36,9 +36,9 @@ test('relative and absolute URLs resolve like upstream', function (string $tagNa
 ]);
 
 // Fidelity tests for the hand-ported RFC 3986 §5.2 reference resolution
-// (resolveReference / mergePath / removeDotSegments). Upstream's fixtures only
-// resolve absolute-path references, so these cover the relative-reference and
-// dot-segment paths; every expected value is what Go's net/url produces.
+// (Url::resolveReference). Upstream's fixtures only resolve absolute-path
+// references, so these cover the relative-reference and dot-segment paths;
+// every expected value is what Go's net/url produces.
 test('relative references resolve against the base domain like Go net/url', function (string $tagName, string $input, string $domain, string $expected): void {
     expect(UrlResolver::assembleAbsoluteUrl($tagName, $input, $domain))->toBe($expected);
 })->with([
@@ -49,6 +49,44 @@ test('relative references resolve against the base domain like Go net/url', func
     'protocol-relative reference keeps its own authority' => ['a', '//cdn.example.com/lib.js', 'https://test.com', 'https://cdn.example.com/lib.js'],
     'query-only reference replaces the base query' => ['a', '?x=1', 'https://test.com/page', 'https://test.com/page?x=1'],
     'fragment-only reference inherits the base query' => ['a', '#frag', 'https://test.com/p?base=1', 'https://test.com/p?base=1#frag'],
+]);
+
+// Fidelity tests for the escaping that Go's net/url applies when it parses a URL
+// and writes it back (src/Internal/NetUrl). Every expected value is the output
+// of upstream's html2markdown v2.5.3.
+test('URLs are parsed and escaped like Go net/url', function (string $tagName, string $input, string $domain, string $expected): void {
+    expect(UrlResolver::assembleAbsoluteUrl($tagName, $input, $domain))->toBe($expected);
+})->with([
+    'non-ASCII path' => ['a', '/å', '', '/%C3%A5'],
+    'non-ASCII host, path and fragment' => ['a', 'https://exämple.com/å#ö', '', 'https://ex%C3%A4mple.com/%C3%A5#%C3%B6'],
+    'non-ASCII path and query' => ['a', '/sök?q=å ä', '', '/s%C3%B6k?q=%C3%A5%20%C3%A4'],
+    'non-ASCII relative path against a domain' => ['a', 'bilder/å.png', 'https://test.com/sidor/om', 'https://test.com/sidor/bilder/%C3%A5.png'],
+    'non-ASCII path in the domain' => ['a', 'b.html', 'https://test.com/å/a.html', 'https://test.com/%C3%A5/b.html'],
+    'already escaped path is kept' => ['a', '/a%C3%A5/%2F', '', '/a%C3%A5/%2F'],
+    'escaped slash is kept in a valid path' => ['a', '/a%2Fb', '', '/a%2Fb'],
+    'path with an unsafe character is decoded and re-escaped' => ['a', '/a%2Fb/å', '', '/a/b/%C3%A5'],
+    'punctuation outside the path set' => ['a', '/a"b|c^d{e}f`g\\h', '', '/a%22b%7Cc%5Ed%7Be%7Df%60g%5Ch'],
+    'malformed escape leaves the URL as written' => ['a', '/å%', '', '/å%'],
+    'malformed escape in the fragment leaves the URL as written' => ['a', '/å#%zz', '', '/å#%zz'],
+    'second hash belongs to the fragment' => ['a', '/a#b#c', '', '/a#b%23c'],
+    'empty fragment is dropped' => ['a', '/page#', '', '/page'],
+    'empty query is kept' => ['a', '/page?', '', '/page?'],
+    'scheme is lowercased' => ['a', 'HTTPS://Example.com/A', '', 'https://Example.com/A'],
+    'opaque part is left alone' => ['a', 'mailto:å@example.com', '', 'mailto:å@example.com'],
+    'data URI with an uppercase scheme' => ['a', 'DATA:text/plain,å b', '', 'DATA:text/plain,å%20b'],
+    'userinfo is escaped' => ['a', 'https://user:p@ss@example.com/', '', 'https://user:p%40ss@example.com/'],
+    'userinfo with non-ASCII is invalid' => ['a', 'https://ü:p@example.com/å', '', 'https://ü:p@example.com/å'],
+    'invalid port leaves the URL as written' => ['a', 'https://example.com:80a/å', '', 'https://example.com:80a/å'],
+    'second colon in an https host is invalid' => ['a', 'https://example.com:80:90/å', '', 'https://example.com:80:90/å'],
+    'IPv6 host' => ['a', 'https://[::1]:8080/å', '', 'https://%5B::1%5D:8080/%C3%A5'],
+    'IPv6 host with a zone' => ['a', 'https://[fe80::1%25en0]/å', '', 'https://%5Bfe80::1%25en0%5D/%C3%A5'],
+    'IPv4 in brackets is invalid' => ['a', 'https://[1.2.3.4]/å', '', 'https://%5B1.2.3.4%5D/å'],
+    'colon in the first relative segment is invalid' => ['a', '1a:b/å', '', '1a:b/å'],
+    'absolute URL loses its dot segments against a domain' => ['a', 'https://example.com/a/../b', 'test.com', 'https://example.com/b'],
+    'absolute URL keeps its dot segments without a domain' => ['a', 'https://example.com/a/../b', '', 'https://example.com/a/../b'],
+    'bare question mark replaces the query and fragment' => ['a', '?', 'https://test.com/p?q=1#f', 'https://test.com/p?'],
+    'path that would read as an authority' => ['a', 'https:////example.com', '', 'https:////example.com'],
+    'control character leaves the URL as written' => ['a', "/å\x7F", '', "/å\x7F"],
 ]);
 
 // Ported from upstream's converter TestParseAndEncodeQuery.
