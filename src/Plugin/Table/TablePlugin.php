@@ -511,7 +511,7 @@ final class TablePlugin implements Plugin
             }
         }
 
-        return array_values($maxCounts);
+        return $maxCounts;
     }
 
     /**
