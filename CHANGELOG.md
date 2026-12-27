@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.4] – 2026-12-27
+
 ### Changed
 
 - Bumped the documented upstream pin from v2.5.2 to v2.5.3. The ported engine needed no change for it: upstream's v2.5.3 release consists solely of Go-dependency, CI, and test-tooling updates, none of which touch the converter, the plugins, or the golden fixtures. The updated `golang.org/x/net/html` parser follows the HTML5 specification more closely, for example for markup inside `<select>`, which brings upstream's output in line with what this port already produced.
@@ -55,7 +57,8 @@ Initial release. A faithful PHP 8.5 port of `JohannesKaufmann/html-to-markdown` 
 - Task lists, autolinks, and the GFM tagfilter are intentionally **not** implemented.
 - HTML is parsed with PHP's native `Dom\HTMLDocument` (HTML5). Any place where this legitimately differs from Go's `x/net/html` is documented in `docs/architecture.md` and annotated at the affected fixture.
 
-[Unreleased]: https://github.com/Kntnt/kntnt-html-to-markdown/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Kntnt/kntnt-html-to-markdown/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/Kntnt/kntnt-html-to-markdown/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Kntnt/kntnt-html-to-markdown/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Kntnt/kntnt-html-to-markdown/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Kntnt/kntnt-html-to-markdown/releases/tag/v0.1.1
