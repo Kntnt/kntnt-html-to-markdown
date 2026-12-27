@@ -175,7 +175,7 @@ Wherever PHP's HTML5 parser and Go's `x/net/html` agree, yes — upstream's gold
 
 #### Which upstream version does it track?
 
-This release ports upstream **v2.5.2** (commit `290df46`). The exact pin is recorded in [`NOTICE.md`](NOTICE.md) and updated whenever the port is re-synced.
+This release ports upstream **v2.5.3** (commit `9bb19d5`). The exact pin is recorded in [`NOTICE.md`](NOTICE.md) and updated whenever the port is re-synced.
 
 #### What about character encoding?
 

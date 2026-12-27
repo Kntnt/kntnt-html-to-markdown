@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Bumped the documented upstream pin from v2.5.2 to v2.5.3. The ported engine is unchanged: upstream's v2.5.3 release consists solely of Go-dependency, CI, and test-tooling updates, none of which touch the converter, the plugins, or the golden fixtures. The updated `golang.org/x/net/html` parser follows the HTML5 specification more closely, for example for markup inside `<select>`, which brings upstream's output in line with what this port already produced.
+
 ## [0.1.3] – 2026-06-22
 
 ### Changed
